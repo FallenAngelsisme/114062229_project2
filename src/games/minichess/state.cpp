@@ -45,14 +45,14 @@ static const int pst[6][BOARD_H][BOARD_W] = {
 // King tropism weights
 static const int tropism_w[7] = {0, 0, 3, 3, 2, 5, 0};
 
-static int king_tropism(
+static int king_tropism(  //這是神麼意思??
     int piece_type,
-    int pr, int pc,
+    int pr, int pc, // pr pc ekr ekc代表什麼?
     int ekr, int ekc
 ){
     int dist = std::max(std::abs(pr - ekr), std::abs(pc - ekc));
     if(dist <= 2){
-        return tropism_w[piece_type] * (3 - dist);
+        return tropism_w[piece_type] * (3 - dist); //這要檢查什麼?
     }
     return 0;
 }
@@ -63,17 +63,20 @@ static int king_tropism(
  *============================================================*/
 
 int State::evaluate(
-    bool use_kp_eval,
-    bool use_mobility,
+    bool use_kp_eval, //決定要不要使用高級評估 ，但我要如何決定?
+    bool use_mobility,//局面能走幾步，，但我要如何決定需不需要看?
     const GameHistory* history
 ){
     (void)history; // just to suppress warning
 
     // [ Hackathon  1-1 ]
     // if in win state, return max score(you can check base_state.hpp for max score)
-    
+    if(this->game_state == WIN){
+        return P_MAX; //P_MAX M_MAX是什麼?
+    }
+    //upload by me
     auto self_board = this->board.board[this->player];
-    auto oppn_board = this->board.board[1 - this->player];
+    auto oppn_board = this->board.board[1 - this->player];//反轉
     int self_score = 0, oppn_score = 0;
 
     if(use_kp_eval){
@@ -83,28 +86,80 @@ int State::evaluate(
         int oppn_kr = -1, oppn_kc = -1;
         // [ Hackathon TODO 1-3 ]
         // get the position for player's king and opponent's king
-
+        for (int r = 0; r < BOARD_H; r++) {
+            for (int c = 0; c < BOARD_W; c++) {
+                if (self_board[r][c] == 6) {       // 6 = King
+                    self_kr = r; self_kc = c;
+                }
+                if (oppn_board[r][c] == 6) {       // 6 = King
+                    oppn_kr = r; oppn_kc = c;
+                }
+            }
+        }
         // [ Hackathon TODO 1-4 ]
         // sum player/opponent pieces' value and add to score
         // if enemy king is still on the board, you should also call king_tropism for your pieces and add the value to score
         // king_tropism is already given above
-
+        for (int r = 0; r < BOARD_H; r++) {
+            for (int c = 0; c < BOARD_W; c++) {
+                // --- self pieces ---
+                int sp = self_board[r][c];
+                if (sp > 0) {
+                    // PST: white reads table directly; black mirrors row //pst這是神麼意思?
+                    int pst_row = (this->player == 0) ? r : (BOARD_H - 1 - r);
+                    self_score += kp_material[sp] + pst[sp - 1][pst_row][c];
+                    // King tropism: bonus for self pieces close to opponent king
+                    if (oppn_kr >= 0) {
+                        self_score += king_tropism(sp, r, c, oppn_kr, oppn_kc);
+                    }
+                }
+                // --- opponent pieces ---
+                int op = oppn_board[r][c];
+                if (op > 0) {
+                    int opp = 1 - this->player;
+                    int pst_row = (opp == 0) ? r : (BOARD_H - 1 - r); //這是神麼意思?
+                    oppn_score += kp_material[op] + pst[op - 1][pst_row][c];
+                    // King tropism: bonus for opponent pieces close to self king
+                    if (self_kr >= 0) {
+                        oppn_score += king_tropism(op, r, c, self_kr, self_kc);
+                    }
+                }
+            }
+        }
     }else{
         /* === Simple material-only eval === */
 
         // [ Hackathon TODO 1-2 ]
         // Simply add each piece's value to score
-
-    }
+        for (int r = 0; r < BOARD_H; r++) {
+            for (int c = 0; c < BOARD_W; c++) {
+                int sp = self_board[r][c];
+                if (sp > 0)
+                    self_score += simple_material[sp];
+ 
+                int op = oppn_board[r][c];
+                if (op > 0)
+                    oppn_score += simple_material[op];
+            }
+        }
+    }   
 
     int bonus = 0;
 
     /* === Mobility bonus === */
     if(use_mobility){
-        // [ Hackathon TODO 1-5 ]
+        // [ Hackathon  1-5 ]
         // you can calculate mobility by legal actions size
         // bonus += 2 * (self_mobility - oppn_mobility);
-
+        int self_mobility = (int)this->legal_actions.size(); ///這是神麼意思?
+ 
+        // Compute opponent mobility by generating their legal actions
+        State* opp_state = new State(this->board, 1 - this->player);
+        opp_state->get_legal_actions();
+        int oppn_mobility = (int)opp_state->legal_actions.size();
+        delete opp_state;
+ 
+        bonus += 2 * (self_mobility - oppn_mobility); //這是神麼意思?
     }
 
     return self_score - oppn_score + bonus;
@@ -116,7 +171,7 @@ int State::evaluate(
  * Zobrist hash for transposition table
  *============================================================*/
 static uint64_t zobrist_piece[2][7][BOARD_H][BOARD_W];
-static uint64_t zobrist_side;
+static uint64_t zobrist_side;//這是神麼意思?
 static bool zobrist_ready = false;
 
 static void init_zobrist(){
@@ -133,7 +188,7 @@ static void init_zobrist(){
             }
         }
     }
-    zobrist_side = rand64();
+    zobrist_side = rand64();//這是神麼意思?
     zobrist_ready = true;
 }
 
@@ -177,12 +232,12 @@ State* State::next_state(const Move& move){
     int8_t moved = orig_piece;
     //promotion for pawn
     if(moved == 1 && (to.first==BOARD_H-1 || to.first==0)){
-        moved = 5;
+        moved = 5; //這是神麼意思?why BOARD_H-1
     }
 
     /* Incremental hash update */
     uint64_t h = this->hash();
-    h ^= zobrist_side;  /* toggle side to move */
+    h ^= zobrist_side;  /* toggle side to move */ //這是神麼意思?
 
     /* XOR out piece from source */
     h ^= zobrist_piece[p][orig_piece][from.first][from.second];
@@ -207,7 +262,7 @@ State* State::next_state(const Move& move){
 }
 
 
-static const int move_table_rook_bishop[8][7][2] = {
+static const int move_table_rook_bishop[8][7][2] = { //這是神麼意思?
   {{0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}, {0, 6}, {0, 7}},
   {{0, -1}, {0, -2}, {0, -3}, {0, -4}, {0, -5}, {0, -6}, {0, -7}},
   {{1, 0}, {2, 0}, {3, 0}, {4, 0}, {5, 0}, {6, 0}, {7, 0}},
@@ -221,7 +276,10 @@ static const int move_table_rook_bishop[8][7][2] = {
 // [ Hackathon TODO 2-1 ]
 // fill the knight move table
 static const int move_table_knight[8][2] = {
-
+    { 1,  2}, { 1, -2},
+    {-1,  2}, {-1, -2},
+    { 2,  1}, { 2, -1},
+    {-2,  1}, {-2, -1},
 };
 static const int move_table_king[8][2] = {
   {1, 0}, {0, 1}, {-1, 0}, {0, -1}, 
@@ -249,7 +307,7 @@ void State::get_legal_actions_naive(){
                             //black
                             if(!oppn_board[i+1][j] && !self_board[i+1][j]){
                                 all_actions.push_back(Move(Point(i, j), Point(i+1, j)));
-                            }
+                            }//這是神麼意思?
                             if(j<BOARD_W-1 && (oppn_piece=oppn_board[i+1][j+1])>0){
                                 all_actions.push_back(Move(Point(i, j), Point(i+1, j+1)));
                                 if(oppn_piece==6){
@@ -264,7 +322,7 @@ void State::get_legal_actions_naive(){
                                     this->game_state = WIN;
                                     this->legal_actions = all_actions;
                                     return;
-                                }
+                                }//這是神麼意思?
                             }
                         }else if(!this->player && i>0){
                             //white
@@ -289,7 +347,7 @@ void State::get_legal_actions_naive(){
                             }
                         }
                         break;
-
+                    //這是神麼意思?
                     case 2: //rook
                     case 4: //bishop
                     case 5: //queen
@@ -332,7 +390,29 @@ void State::get_legal_actions_naive(){
                     case 3: //knight
                         // [ Hackathon TODO 2-2 ]
                         // complete knight's movement, you can refer to other pieces' movement
-
+                        for (auto move : move_table_knight) {
+                            int p[2] = {move[0] + i, move[1] + j};
+ 
+                            if (p[0] >= BOARD_H || p[0] < 0 || p[1] >= BOARD_W || p[1] < 0) {
+                                continue;
+                            }
+                            now_piece = self_board[p[0]][p[1]];
+                            if (now_piece) {
+                                continue;  // blocked by own piece
+                            }
+ 
+                            all_actions.push_back(Move(Point(i, j), Point(p[0], p[1])));
+ 
+                            oppn_piece = oppn_board[p[0]][p[1]];
+                            if (oppn_piece) {
+                                if (oppn_piece == 6) {
+                                    this->game_state = WIN;
+                                    this->legal_actions = all_actions;
+                                    return;
+                                }
+                            }
+                        }
+                        break;
                     case 6: //king
                         for(auto move: move_table_king){
                             int p[2] = {move[0] + i, move[1] + j};
@@ -469,7 +549,7 @@ void State::get_legal_actions_bitboard(){
                 self_pt[sq] = this->board.board[self][r][c];
             }
             if(this->board.board[oppn][r][c]){
-                oppn_occ |= 1u << sq;
+                oppn_occ |= 1u << sq; //這是神麼意思?
                 oppn_pt[sq] = this->board.board[oppn][r][c];
             }
         }
@@ -717,7 +797,7 @@ void State::decode_board(const std::string& s, int side_to_move){
 
 
 /*============================================================
- * Cell display for protocol (d command)
+ * Cell display for protocol (d command)//這是神麼意思?
  *============================================================*/
 std::string State::cell_display(int row, int col) const{
     int w = static_cast<int>(board.board[0][row][col]);

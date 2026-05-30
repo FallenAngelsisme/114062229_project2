@@ -11,9 +11,9 @@
 int MiniMax::eval_ctx(
     State *state,
     int depth,
-    GameHistory& history,
+    GameHistory& history,//這是神麼意思?
     int ply,
-    SearchContext& ctx,
+    SearchContext& ctx,//這是神麼意思?
     const MMParams& p
 ){
     ctx.nodes++;
@@ -34,7 +34,10 @@ int MiniMax::eval_ctx(
     // [ Hackathon TODO 3-1 ]
     // return the score for a winning terminal state
     // Hint: prefer faster wins by using ply.
-
+    if(state->game_state == WIN){
+        return P_MAX - ply;   // subtract ply so shallower (faster) wins score higher
+        ////ply這是神麼意思?
+    }
     if(state->game_state == DRAW){
         return 0;
     }
@@ -59,21 +62,37 @@ int MiniMax::eval_ctx(
 
     for(auto& action : state->legal_actions){
         // [ Hackathon TODO 3-2 ]
-        // create the child state after applying action
-
+        // create the child state after applying action  產生「下一個棋盤狀態」
+        State* next = static_cast<State*>(state->next_state(action)); //這是神麼意思?
+ 
+        
         bool same = next->same_player_as_parent();
 
         // [Hackathon TODO 3-3]
         // search the child one level deeper
 
+        int raw = eval_ctx(
+            next,
+            depth - 1,
+            history,
+            ply + 1, //這是神麼意思?
+            ctx,
+            p
+        );
+
         // [Hackathon TODO 3-4]
         // convert raw to the current player's perspective.
-
+        // If the child is a different player, negate the score (negamax convention).
+        // If same player (e.g. multi-stone turns), keep the score as-is.
+        int score = same ? raw : -raw; //「當前玩家視角」的分數
         delete next;
 
         // [ Hackathon TODO 3-5 ]
         // update best_score if this child is better.
-
+        if(score > best_score){
+            best_score = score;
+        }
+        //所以 same 永遠是 false，每次都會 -raw
     }
 
     history.pop(state->hash());
@@ -109,11 +128,16 @@ SearchResult MiniMax::search(
     for(auto& action : state->legal_actions){
         /* [ Hackathon TODO 4-1 ]
          * search this move like TODO 3, but starting from the root */
-
+        State* next = static_cast<State*>(state->next_state(action));
+        bool same = next->same_player_as_parent();
+        int raw = eval_ctx(next, depth - 1, history, 1, ctx, p);
+        int score = same ? raw : -raw; //這是神麼意思? why -raw
+        delete next;
             if(score > best_score){
                 // [ Hackathon TODO 4-2 ]
                 // keep this move if it is the best so far
-
+                best_score = score;
+                result.best_move = action;
                 if(p.report_partial && ctx.on_root_update){
                    ctx.on_root_update({result.best_move, best_score, depth, move_index + 1, total_moves});
                 }
@@ -123,7 +147,10 @@ SearchResult MiniMax::search(
 
     // [ Hackathon TODO 4-3 ]
     // update result and return
-
+    result.score  = best_score;
+    result.nodes  = ctx.nodes;//這是神麼意思?why?
+    result.seldepth = ctx.seldepth;//這是神麼意思? why?
+    result.pv     = {result.best_move};
         return result;
 } 
 
